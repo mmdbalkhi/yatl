@@ -9,6 +9,8 @@ import { run as runLocalMutationTests } from './Sync/LocalMutationTests.res.mjs'
 import { run as runSyncPhase5Tests } from './Sync/SyncPhase5Tests.res.mjs';
 import { run as runSyncPhase6Tests } from './Sync/SyncPhase6Tests.res.mjs';
 import { run as runMobileAdapterTests } from './Mobile/AdapterTests.res.mjs';
+import { run as runMobileShellTests } from './Mobile/mobile_shell.test.mjs';
+import { run as runProxyWorkerTests } from './Proxy/worker.test.mjs';
 
 console.log('--- yatl Domain Tests ---');
 const domainRes = runDomainTests();
@@ -40,10 +42,16 @@ const mobileRes = await runMobileAdapterTests();
 console.log('\n--- yatl Sync Phase 6 Tests ---');
 const sync6Res = await runSyncPhase6Tests();
 
+console.log('\n--- yatl Mobile Shell Tests ---');
+const mobileShellRes = await runMobileShellTests();
+
+console.log('\n--- yatl Proxy Worker Tests ---');
+const proxyRes = await runProxyWorkerTests();
+
 const totalPassed =
-  domainRes.passed + storageRes.passed + sync1Res.passed + sync2Res.passed + sync3Res.passed + sync4Res.passed + localMutationRes.passed + sync5Res.passed + mobileRes.passed + sync6Res.passed;
+  domainRes.passed + storageRes.passed + sync1Res.passed + sync2Res.passed + sync3Res.passed + sync4Res.passed + localMutationRes.passed + sync5Res.passed + mobileRes.passed + sync6Res.passed + mobileShellRes.passed + proxyRes.passed;
 const totalFailed =
-  domainRes.failed + storageRes.failed + sync1Res.failed + sync2Res.failed + sync3Res.failed + sync4Res.failed + localMutationRes.failed + sync5Res.failed + mobileRes.failed + sync6Res.failed;
+  domainRes.failed + storageRes.failed + sync1Res.failed + sync2Res.failed + sync3Res.failed + sync4Res.failed + localMutationRes.failed + sync5Res.failed + mobileRes.failed + sync6Res.failed + mobileShellRes.failed + proxyRes.failed;
 console.log(`\nSummary: ${totalPassed} passed, ${totalFailed} failed`);
 if (totalFailed > 0) {
   process.exit(1);

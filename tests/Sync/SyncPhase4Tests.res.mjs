@@ -277,7 +277,7 @@ async function run() {
   env1 = enc1Res.TAG === "Ok" ? enc1Res._0 : undefined;
   let env2;
   env2 = enc2Res.TAG === "Ok" ? enc2Res._0 : undefined;
-  let dec1Res = env1 !== undefined ? await SyncCrypto.decrypt(dek, env1, undefined) : ({
+  let dec1Res = env1 !== undefined ? await SyncCrypto.decrypt(dek, env1, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -287,7 +287,7 @@ async function run() {
   let codecRoundTrip;
   if (env1 !== undefined) {
     let decoded = SyncCrypto.decodeEnvelope(SyncCrypto.encodeEnvelope(env1));
-    codecRoundTrip = decoded.TAG === "Ok" ? await SyncCrypto.decrypt(dek, decoded._0, undefined) : ({
+    codecRoundTrip = decoded.TAG === "Ok" ? await SyncCrypto.decrypt(dek, decoded._0, undefined, undefined) : ({
         TAG: "Error",
         _0: decoded._0
       });
@@ -368,7 +368,7 @@ async function run() {
       _0: customCreateRes._0
     });
   let customRoundTripRes = customDek !== undefined ? (
-      customEnvRes.TAG === "Ok" ? await SyncCrypto.decrypt(customDek, customEnvRes._0, customRuntime) : ({
+      customEnvRes.TAG === "Ok" ? await SyncCrypto.decrypt(customDek, customEnvRes._0, undefined, customRuntime) : ({
           TAG: "Error",
           _0: customEnvRes._0
         })
@@ -385,7 +385,7 @@ async function run() {
         })
     );
   let defaultCrossDecryptRes = customDek !== undefined ? (
-      customEnvRes.TAG === "Ok" ? await SyncCrypto.decrypt(customDek, customEnvRes._0, undefined) : ({
+      customEnvRes.TAG === "Ok" ? await SyncCrypto.decrypt(customDek, customEnvRes._0, undefined, undefined) : ({
           TAG: "Error",
           _0: customEnvRes._0
         })
@@ -417,7 +417,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: env1.aadBase64,
       ciphertextBase64: flipFirstBase64Char(env1.ciphertextBase64)
-    }, undefined) : ({
+    }, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -437,7 +437,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: aadValue,
       ciphertextBase64: env1.ciphertextBase64
-    }, undefined);
+    }, undefined, undefined);
   } else {
     tamperedAadRes = {
       TAG: "Error",
@@ -456,7 +456,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: env1.aadBase64,
       ciphertextBase64: env1.ciphertextBase64
-    }, undefined) : ({
+    }, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -472,7 +472,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: env1.aadBase64,
       ciphertextBase64: env1.ciphertextBase64
-    }, undefined) : ({
+    }, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -488,7 +488,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: env1.aadBase64,
       ciphertextBase64: env1.ciphertextBase64
-    }, undefined) : ({
+    }, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -496,7 +496,7 @@ async function run() {
       }
     });
   let otherDek = Stdlib_Result.getOrThrow(await SyncCrypto.generateDek(undefined), undefined);
-  let wrongKeyDecryptRes = env1 !== undefined ? await SyncCrypto.decrypt(otherDek, env1, undefined) : ({
+  let wrongKeyDecryptRes = env1 !== undefined ? await SyncCrypto.decrypt(otherDek, env1, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -512,7 +512,7 @@ async function run() {
       nonceBase64: env1.nonceBase64,
       aadBase64: env1.aadBase64,
       ciphertextBase64: env1.ciphertextBase64
-    }, undefined) : ({
+    }, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -623,7 +623,7 @@ async function run() {
       TAG: "Error",
       _0: "InvalidPassphraseOrKey"
     });
-  let decryptJournalAfterRewrap = createdDek !== undefined && journalEnv !== undefined ? await SyncCrypto.decrypt(createdDek, journalEnv, undefined) : ({
+  let decryptJournalAfterRewrap = createdDek !== undefined && journalEnv !== undefined ? await SyncCrypto.decrypt(createdDek, journalEnv, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
@@ -733,7 +733,7 @@ async function run() {
       _0: "InvalidPassphraseOrKey"
     });
   let decryptJournalAfterRestore;
-  decryptJournalAfterRestore = unlockRestoredRes.TAG === "Ok" && journalEnv !== undefined ? await SyncCrypto.decrypt(unlockRestoredRes._0, journalEnv, undefined) : ({
+  decryptJournalAfterRestore = unlockRestoredRes.TAG === "Ok" && journalEnv !== undefined ? await SyncCrypto.decrypt(unlockRestoredRes._0, journalEnv, undefined, undefined) : ({
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",

@@ -3314,8 +3314,61 @@ function App(props) {
               target: "_blank"
             }),
             JsxRuntime.jsx("button", {
-              children: "yatl",
+              children: JsxRuntime.jsxs("svg", {
+                children: [
+                  JsxRuntime.jsx("rect", {
+                    className: "brand-logo-bg",
+                    height: "512",
+                    width: "512",
+                    rx: "124"
+                  }),
+                  JsxRuntime.jsxs("g", {
+                    children: [
+                      JsxRuntime.jsx("path", {
+                        className: "brand-logo-accent",
+                        d: "M370,375L325,412M445,393L425,435M520,390L540,435M575,355L625,388",
+                        fill: "none",
+                        strokeLinecap: "round",
+                        strokeLinejoin: "round",
+                        strokeWidth: "22"
+                      }),
+                      JsxRuntime.jsx("path", {
+                        className: "brand-logo-ink",
+                        d: "M595,199C565,177 530,173 495,174C400,177 330,220 330,295C330,355 375,393 445,393C515,392 565,365 595,325C565,338 530,344 495,344C430,344 387,322 387,286C387,250 430,230 481,230C530,231 570,243 600,265",
+                        fill: "none",
+                        strokeLinecap: "round",
+                        strokeLinejoin: "round",
+                        strokeWidth: "20"
+                      }),
+                      JsxRuntime.jsx("path", {
+                        className: "brand-logo-ink",
+                        d: "M469,314Q490,325 510,312",
+                        fill: "none",
+                        strokeLinecap: "round",
+                        strokeLinejoin: "round",
+                        strokeWidth: "10"
+                      }),
+                      JsxRuntime.jsx("path", {
+                        className: "brand-logo-fill",
+                        d: "M447,280a13,17 0 1,0 26,0a13,17 0 1,0 -26,0Z"
+                      }),
+                      JsxRuntime.jsx("path", {
+                        className: "brand-logo-fill",
+                        d: "M505,277a13,17 0 1,0 26,0a13,17 0 1,0 -26,0Z"
+                      })
+                    ],
+                    transform: "translate(-127.8 2.6) scale(0.82)"
+                  })
+                ],
+                "aria-hidden": true,
+                className: "brand-logo",
+                height: "34",
+                width: "34",
+                viewBox: "0 0 512 512"
+              }),
+              "aria-label": "yatl — Calendar",
               className: "brand-mark",
+              title: "yatl",
               type: "button",
               onClick: param => setActiveView(param => "CalendarTab")
             }),

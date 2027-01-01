@@ -3,6 +3,7 @@
 import * as Codecs from "../Codecs.res.mjs";
 import * as SyncTypes from "../../Domain/Sync/SyncTypes.res.mjs";
 import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
+import * as Primitive_object from "@rescript/runtime/lib/es6/Primitive_object.js";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 import * as Primitive_exceptions from "@rescript/runtime/lib/es6/Primitive_exceptions.js";
 
@@ -427,7 +428,8 @@ function envelopeAad(envelopeVersion, keyId, protocolVersion, schemaVersion, cip
   ]);
 }
 
-function validateEnvelopeAad(envelope, rawAad) {
+function validateEnvelopeAad(envelope, rawAad, expectedAadOpt) {
+  let expectedAad = expectedAadOpt !== undefined ? Primitive_option.valFromOption(expectedAadOpt) : undefined;
   let parsed;
   try {
     parsed = {
@@ -479,27 +481,72 @@ function validateEnvelopeAad(envelope, rawAad) {
   let match$3 = Stdlib_JSON.Decode.float(items[3]);
   let match$4 = Stdlib_JSON.Decode.float(items[4]);
   let match$5 = Stdlib_JSON.Decode.string(items[5]);
-  if (match !== undefined && match$1 !== undefined && match$2 !== undefined && match$3 !== undefined && match$4 !== undefined && match$5 !== undefined) {
-    if (match === "takt-envelope-v1" && (match$1 | 0) === envelope.envelopeVersion && match$2 === envelope.keyId && (match$3 | 0) === envelope.protocolVersion && (match$4 | 0) === envelope.schemaVersion && match$5 === "AES-256-GCM") {
-      return {
-        TAG: "Ok",
-        _0: undefined
-      };
-    } else {
-      return {
-        TAG: "Error",
-        _0: {
-          TAG: "DecryptionFailed",
-          _0: "Envelope header does not match authenticated AAD."
-        }
-      };
-    }
-  } else {
+  if (match === undefined) {
     return {
       TAG: "Error",
       _0: {
         TAG: "DecryptionFailed",
         _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  if (match$1 === undefined) {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  if (match$2 === undefined) {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  if (match$3 === undefined) {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  if (match$4 === undefined) {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  if (match$5 === undefined) {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Malformed envelope AAD header."
+      }
+    };
+  }
+  let callerAadMatches = expectedAad !== undefined ? Primitive_object.equal(Stdlib_JSON.Decode.string(items[6]), expectedAad) : true;
+  if (match === "takt-envelope-v1" && (match$1 | 0) === envelope.envelopeVersion && match$2 === envelope.keyId && (match$3 | 0) === envelope.protocolVersion && (match$4 | 0) === envelope.schemaVersion && match$5 === "AES-256-GCM" && callerAadMatches) {
+    return {
+      TAG: "Ok",
+      _0: undefined
+    };
+  } else {
+    return {
+      TAG: "Error",
+      _0: {
+        TAG: "DecryptionFailed",
+        _0: "Envelope header does not match authenticated AAD."
       }
     };
   }
@@ -817,7 +864,7 @@ async function encrypt(dek, keyId, plaintext, aad, runtimeOpt) {
   return await encryptWithVersions(dek, keyId, plaintext, aad, SyncTypes.currentProtocolVersion, SyncTypes.currentSyncSchemaVersion, runtime);
 }
 
-async function decrypt(dek, envelope, runtimeOpt) {
+async function decrypt(dek, envelope, expectedAad, runtimeOpt) {
   let runtime = runtimeOpt !== undefined ? runtimeOpt : webCryptoRuntime;
   if (!runtime.isAvailable()) {
     return {
@@ -873,7 +920,7 @@ async function decrypt(dek, envelope, runtimeOpt) {
     };
   }
   let rawAad$1 = rawAad._0;
-  let e = validateEnvelopeAad(envelope, rawAad$1);
+  let e = validateEnvelopeAad(envelope, rawAad$1, Primitive_option.some(expectedAad));
   if (e.TAG !== "Ok") {
     return {
       TAG: "Error",

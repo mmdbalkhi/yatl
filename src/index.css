@@ -47,13 +47,13 @@
   --svg-text: #212c3b;
   --svg-text-muted: #54667d;
 
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --transition: 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 14px;
+  --transition: 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme="kashi-dark"] {
@@ -401,6 +401,29 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--accent);
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink-primary);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 button,
@@ -443,82 +466,120 @@ textarea:focus-visible {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--bg-surface);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .topbar-inner {
-  max-width: 1120px;
+  max-width: 1220px;
   margin: 0 auto;
   height: 60px;
-  padding: 0 24px;
+  padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 32px;
+  gap: 16px;
 }
 
 .brand-mark {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--ink-primary);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
   text-decoration: none;
   background: transparent;
-  border: none;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
   padding: 0;
+  overflow: hidden;
   cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.brand-mark:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.brand-logo {
+  display: block;
+}
+
+.brand-logo-bg {
+  fill: var(--bg-canvas);
+}
+
+.brand-logo-accent {
+  stroke: var(--accent);
+}
+
+.brand-logo-ink {
+  stroke: var(--ink-primary);
+}
+
+.brand-logo-fill {
+  fill: var(--ink-primary);
 }
 
 .topnav {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 2px;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topnav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-link {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   background: transparent;
   border: none;
-  padding: 18px 0;
-  font-size: 14px;
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-secondary);
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: color var(--transition);
+  transition: color var(--transition), background-color var(--transition);
 }
 
 .nav-link:hover {
   color: var(--ink-primary);
+  background: var(--bg-hover);
 }
 
 .nav-link.is-active {
-  color: var(--ink-primary);
+  color: var(--accent);
+  background: var(--accent-soft);
   font-weight: 600;
-}
-
-.nav-link.is-active::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--accent);
 }
 
 .nav-count {
   margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
-  font-weight: 400;
+  font-weight: 500;
+}
+
+.nav-link.is-active .nav-count {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 .btn {

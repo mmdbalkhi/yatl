@@ -108,7 +108,19 @@ let encodeBasicAuth = (function (username, password) {
   if (typeof Buffer !== 'undefined') {
     return 'Basic ' + Buffer.from(raw, 'utf8').toString('base64');
   }
-  throw new Error('Base64 encoding unavailable in this environment.');
+  const utf8 = unescape(encodeURIComponent(raw));
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < utf8.length; i += 3) {
+    const a = utf8.charCodeAt(i);
+    const b = i + 1 < utf8.length ? utf8.charCodeAt(i + 1) : 0;
+    const c = i + 2 < utf8.length ? utf8.charCodeAt(i + 2) : 0;
+    const n = (a << 16) | (b << 8) | c;
+    out += chars[(n >> 18) & 63] + chars[(n >> 12) & 63] +
+      (i + 1 < utf8.length ? chars[(n >> 6) & 63] : '=') +
+      (i + 2 < utf8.length ? chars[n & 63] : '=');
+  }
+  return 'Basic ' + out;
 });
 
 let fetchTransport = (async function (req) {

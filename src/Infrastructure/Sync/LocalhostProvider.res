@@ -224,7 +224,7 @@ let healthCheck = async (provider: t): result<unit, SyncProvider.providerError> 
   ) {
   | Error(e) => Error(e)
   | Ok(res) =>
-    if res.status >= 200 && res.status < 300 || res.status == 404 || res.status == 401 {
+    if res.status >= 200 && res.status < 300 || res.status == 404 {
       Ok()
     } else {
       Error(mapStatusError(res.status, res))
@@ -369,8 +369,32 @@ let pushBatch = async (
       if res.status >= 200 && res.status < 300 {
         Ok({batchRef, alreadyExisted: false})
       } else if res.status == 412 {
-        // Idempotent re-upload: existing batch won the race.
-        Ok({batchRef, alreadyExisted: true})
+        // Idempotent re-upload: fetch stored bytes so manifest records the real wireChecksum.
+        switch await send(provider, ~method=GET, ~path=batchPath) {
+        | Error(e) => Error(e)
+        | Ok(existingRes) if existingRes.status >= 200 && existingRes.status < 300 =>
+          let actualChecksum = SyncCodecs.computeChecksum(existingRes.body)
+          if actualChecksum == batchRef.wireChecksum {
+            Ok({batchRef, alreadyExisted: true})
+          } else if batchRef.contentChecksum == batchRef.wireChecksum {
+            Error(
+              SyncProvider.CorruptPayload(
+                `Batch "${batchRef.batchId}" wire checksum mismatch (expected ${batchRef.wireChecksum}, got ${actualChecksum}).`,
+              ),
+            )
+          } else {
+            Ok({
+              batchRef: {
+                ...batchRef,
+                byteLength: String.length(existingRes.body),
+                checksum: actualChecksum,
+                wireChecksum: actualChecksum,
+              },
+              alreadyExisted: true,
+            })
+          }
+        | Ok(existingRes) => Error(mapStatusError(existingRes.status, existingRes))
+        }
       } else {
         Error(mapStatusError(res.status, res))
       }
@@ -419,7 +443,7 @@ let pushSnapshot = async (
       provider,
       ~method=PUT,
       ~path=RemoteEndpoints.push ++ "/snapshots/" ++ snapshotRef.snapshotId,
-      ~extraHeaders=[("Content-Type", "application/octet-stream")],
+      ~extraHeaders=[("Content-Type", "application/octet-stream"), ("If-None-Match", "*")],
       ~body=Some(blob),
     ) {
     | Error(e) => Error(e)

@@ -10,12 +10,20 @@ let generateId = (function () {
   if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
   }
-  const buf = globalThis.crypto.getRandomValues(new Uint8Array(8));
-  let hex = '';
-  for (let i = 0; i < buf.length; i++) {
-    hex += String.fromCharCode(buf[i]).toString(16).padStart(2, '0');
+  const buf = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  buf[6] = (buf[6] & 0x0f) | 0x40;
+  buf[8] = (buf[8] & 0x3f) | 0x80;
+  const h = [];
+  for (let i = 0; i < 16; i++) {
+    h.push(buf[i].toString(16).padStart(2, '0'));
   }
-  return hex;
+  return (
+    h[0] + h[1] + h[2] + h[3] + '-' +
+    h[4] + h[5] + '-' +
+    h[6] + h[7] + '-' +
+    h[8] + h[9] + '-' +
+    h[10] + h[11] + h[12] + h[13] + h[14] + h[15]
+  );
 });
 
 let downloadText = (function (filename, mimeType, content) {

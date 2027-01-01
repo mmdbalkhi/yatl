@@ -1,29 +1,34 @@
-const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
+const path = require('path');
+const { getDefaultConfig } = require('expo/metro-config');
 
 /**
  * Metro configuration for the YATL React Native Android client.
  *
- * The mobile adapter layer under mobile/src/ is authored in ReScript and compiled
- * to `.res.mjs` (ES modules) by the root rescript build. Metro must resolve and
- * transform those files alongside regular JS/TS so the RN bundle can require them.
+ * Uses `expo/metro-config` so Expo CLI's `export:embed` serializer works
+ * properly, watches the monorepo root so `../../src/*.res.mjs` imports
+ * resolve, and supports compiled ReScript `.res.mjs` modules.
  */
-const config = mergeConfig(
-  getDefaultConfig(__dirname),
-  {
-    resolver: {
-      // Resolve compiled ReScript modules next to their source files.
-      sourceExts: ['*.res.mjs', 'js', 'mjs', 'jsx', 'json', 'ts', 'tsx'],
-      blockList: [],
-    },
-    transformer: {
-      getTransformOptions: async () => ({
-        transform: {
-          experimentalImportSupport: false,
-          inlineRequires: true,
-        },
-      }),
-    },
-  }
-);
+const projectRoot = __dirname;
+const workspaceRoot = path.resolve(projectRoot, '..');
+
+const config = getDefaultConfig(projectRoot);
+
+config.watchFolders = [workspaceRoot];
+
+config.resolver.sourceExts = [
+  ...new Set([...config.resolver.sourceExts, 'mjs', 'res.mjs']),
+];
+
+config.resolver.nodeModulesPaths = [
+  path.resolve(projectRoot, 'node_modules'),
+  path.resolve(workspaceRoot, 'node_modules'),
+];
+
+config.transformer.getTransformOptions = async () => ({
+  transform: {
+    experimentalImportSupport: false,
+    inlineRequires: true,
+  },
+});
 
 module.exports = config;

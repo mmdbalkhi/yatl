@@ -98,7 +98,9 @@ let validateConfig = (cfg: remoteConfig): result<remoteConfig, string> => {
   } else if String.length(trimmedUrl) == 0 {
     Error("RemoteProvider baseUrl cannot be empty.")
   } else if !String.startsWith(lower, "https://") && !String.startsWith(lower, "http://") {
-    Error("RemoteProvider baseUrl must start with https:// (or http:// for loopback/test overrides).")
+    Error("RemoteProvider baseUrl must start with https:// (or http:// for loopback).")
+  } else if String.startsWith(lower, "http://") && !WebDAVProvider.isLoopbackHttpUrl(trimmedUrl) {
+    Error("RemoteProvider refuses insecure plain HTTP outside loopback. Use HTTPS.")
   } else if String.length(String.trim(cfg.deviceToken)) == 0 {
     Error("RemoteProvider requires a non-empty device token.")
   } else if cfg.limits.requestsPerMinute < 1 {
@@ -251,7 +253,7 @@ let healthCheck = async (provider: t): result<unit, SyncProvider.providerError> 
   ) {
   | Error(e) => Error(e)
   | Ok(res) =>
-    if res.status >= 200 && res.status < 300 || res.status == 404 || res.status == 401 {
+    if res.status >= 200 && res.status < 300 || res.status == 404 {
       Ok()
     } else {
       Error(mapStatusError(res.status, res))
@@ -411,8 +413,32 @@ let pushBatch = async (
       if res.status >= 200 && res.status < 300 {
         Ok({batchRef, alreadyExisted: false})
       } else if res.status == 412 {
-        // Idempotent re-upload: existing batch won the race.
-        Ok({batchRef, alreadyExisted: true})
+        // Idempotent re-upload: fetch stored bytes so manifest records the real wireChecksum.
+        switch await send(provider, ~method=GET, ~path=batchPath) {
+        | Error(e) => Error(e)
+        | Ok(existingRes) if existingRes.status >= 200 && existingRes.status < 300 =>
+          let actualChecksum = SyncCodecs.computeChecksum(existingRes.body)
+          if actualChecksum == batchRef.wireChecksum {
+            Ok({batchRef, alreadyExisted: true})
+          } else if batchRef.contentChecksum == batchRef.wireChecksum {
+            Error(
+              SyncProvider.CorruptPayload(
+                `Batch "${batchRef.batchId}" wire checksum mismatch (expected ${batchRef.wireChecksum}, got ${actualChecksum}).`,
+              ),
+            )
+          } else {
+            Ok({
+              batchRef: {
+                ...batchRef,
+                byteLength: String.length(existingRes.body),
+                checksum: actualChecksum,
+                wireChecksum: actualChecksum,
+              },
+              alreadyExisted: true,
+            })
+          }
+        | Ok(existingRes) => Error(mapStatusError(existingRes.status, existingRes))
+        }
       } else {
         Error(mapStatusError(res.status, res))
       }
@@ -461,7 +487,7 @@ let pushSnapshot = async (
       provider,
       ~method=PUT,
       ~path=RemoteEndpoints.push ++ "/snapshots/" ++ snapshotRef.snapshotId,
-      ~extraHeaders=[("Content-Type", "application/octet-stream")],
+      ~extraHeaders=[("Content-Type", "application/octet-stream"), ("If-None-Match", "*")],
       ~body=Some(blob),
     ) {
     | Error(e) => Error(e)
