@@ -93,8 +93,6 @@ let providerKindLabel = (kind: SyncProvider.providerKind): string =>
 let providerKindAvailable = (kind: SyncProvider.providerKind): bool =>
   switch kind {
   | SyncProvider.WebDAVKind => true
-  | SyncProvider.LocalhostKind => true
-  | SyncProvider.RemoteHttpKind => true
   | _ => false
   }
 
@@ -1120,6 +1118,9 @@ let resolveSyncEncryption = async (
     }
   }
 
+// Shared per-provider lock so overlapping auto-sync and manual syncNow calls serialize.
+let syncNowLocks = SyncEngine.ProviderLock.create()
+
 // Manual sync against one enabled provider (defaults to primary provider).
 let syncNow = async (
   storage: Storage.t,
@@ -1150,66 +1151,72 @@ let syncNow = async (
       } else if !provider.enabled {
         Error(`Provider "${provider.name}" is disabled.`)
       } else {
-        switch await resolveSyncEncryption(storage, ~provider, ~encryption, ~passphrase) {
-        | Error(e) => Error(e)
-        | Ok(effectiveEncryption) =>
-          let created = switch transport {
-          | Some(t) =>
-            WebDAVProvider.create(
-              ~config=toWebDAVConfig(provider),
-              ~transport=t,
-              ~encryption=effectiveEncryption,
-            )
-          | None =>
-            WebDAVProvider.create(
-              ~config=toWebDAVConfig(provider),
-              ~encryption=effectiveEncryption,
-            )
-          }
-          switch created {
+        switch SyncEngine.ProviderLock.tryAcquire(syncNowLocks, ~providerId=provider.id) {
+        | None => Error(`Sync already in progress for provider "${provider.id}".`)
+        | Some(lockToken) =>
+          let result = switch await resolveSyncEncryption(storage, ~provider, ~encryption, ~passphrase) {
           | Error(e) => Error(e)
-          | Ok(dav) =>
-            switch await SyncEngine.hydrate(storage, ~deviceId) {
-            | Error(e) => Error(storageErrorToString(e))
-            | Ok(engine) =>
-              let coord = SyncCoordinator.create(engine)
-              SyncCoordinator.registerProvider(coord, WebDAVProvider.asAdapter(dav))
-              switch await SyncCoordinator.syncProvider(
-                coord,
-                ~providerId=provider.id,
-                ~now,
-                ~maxBatchOps,
+          | Ok(effectiveEncryption) =>
+            let created = switch transport {
+            | Some(t) =>
+              WebDAVProvider.create(
+                ~config=toWebDAVConfig(provider),
+                ~transport=t,
                 ~encryption=effectiveEncryption,
-              ) {
-              | Error(failure) =>
-                switch failure.error {
-                | SyncEngine.SyncFailed(msg) => Error(msg)
-                | SyncEngine.LockBusy(msg) => Error(msg)
-                }
-              | Ok(outcome) =>
-                switch await materializeWorkspace(storage) {
-                | Error(e) => Error(storageErrorToString(e))
-                | Ok() =>
-                  switch (
-                    await unresolvedConflictCount(storage),
-                    await pendingOperationCount(storage, ~providerId=Some(provider.id)),
-                  ) {
-                  | (Error(e), _) | (_, Error(e)) => Error(storageErrorToString(e))
-                  | (Ok(openConflicts), Ok(pendingOperations)) =>
-                    Ok({
-                      providerId: provider.id,
-                      pulledBatches: outcome.pulledBatches,
-                      pushedBatches: outcome.pushedBatches,
-                      pushedOperations: outcome.pushedOperations,
-                      openConflicts,
-                      pendingOperations,
-                      lastSuccessfulSync: outcome.state.lastSuccessfulSync,
-                    })
+              )
+            | None =>
+              WebDAVProvider.create(
+                ~config=toWebDAVConfig(provider),
+                ~encryption=effectiveEncryption,
+              )
+            }
+            switch created {
+            | Error(e) => Error(e)
+            | Ok(dav) =>
+              switch await SyncEngine.hydrate(storage, ~deviceId) {
+              | Error(e) => Error(storageErrorToString(e))
+              | Ok(engine) =>
+                let coord = SyncCoordinator.create(engine)
+                SyncCoordinator.registerProvider(coord, WebDAVProvider.asAdapter(dav))
+                switch await SyncCoordinator.syncProvider(
+                  coord,
+                  ~providerId=provider.id,
+                  ~now,
+                  ~maxBatchOps,
+                  ~encryption=effectiveEncryption,
+                ) {
+                | Error(failure) =>
+                  switch failure.error {
+                  | SyncEngine.SyncFailed(msg) => Error(msg)
+                  | SyncEngine.LockBusy(msg) => Error(msg)
+                  }
+                | Ok(outcome) =>
+                  switch await materializeWorkspace(storage) {
+                  | Error(e) => Error(storageErrorToString(e))
+                  | Ok() =>
+                    switch (
+                      await unresolvedConflictCount(storage),
+                      await pendingOperationCount(storage, ~providerId=Some(provider.id)),
+                    ) {
+                    | (Error(e), _) | (_, Error(e)) => Error(storageErrorToString(e))
+                    | (Ok(openConflicts), Ok(pendingOperations)) =>
+                      Ok({
+                        providerId: provider.id,
+                        pulledBatches: outcome.pulledBatches,
+                        pushedBatches: outcome.pushedBatches,
+                        pushedOperations: outcome.pushedOperations,
+                        openConflicts,
+                        pendingOperations,
+                        lastSuccessfulSync: outcome.state.lastSuccessfulSync,
+                      })
+                    }
                   }
                 }
               }
             }
           }
+          SyncEngine.ProviderLock.release(lockToken)
+          result
         }
       }
     }

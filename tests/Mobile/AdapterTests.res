@@ -427,6 +427,45 @@ let run = async () => {
     "secure storage mismatch",
   )
 
+  // --- 16. Browser.generateId fallback produces valid UUID v4 without randomUUID ---
+  let fallbackId: string = %raw(`(function (gen) {
+    const origDesc = Object.getOwnPropertyDescriptor(globalThis.crypto, 'randomUUID');
+    try {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true, writable: true });
+      return gen();
+    } finally {
+      if (origDesc) {
+        Object.defineProperty(globalThis.crypto, 'randomUUID', origDesc);
+      } else {
+        delete globalThis.crypto.randomUUID;
+      }
+    }
+  })`)(Browser.generateId)
+  assertTrue(
+    "Browser.generateId fallback returns valid UUID when randomUUID is absent",
+    Result.isOk(DeviceId.fromString(fallbackId)),
+    `got "${fallbackId}"`,
+  )
+
+  // --- 17. WebDAV Basic Auth pure-JS fallback works without TextEncoder/Buffer ---
+  let authHeader: string = %raw(`(function (encode) {
+    const origTE = globalThis.TextEncoder;
+    const origBuf = globalThis.Buffer;
+    try {
+      globalThis.TextEncoder = undefined;
+      globalThis.Buffer = undefined;
+      return encode("user", "p@ss");
+    } finally {
+      globalThis.TextEncoder = origTE;
+      globalThis.Buffer = origBuf;
+    }
+  })`)(WebDAVProvider.encodeBasicAuth)
+  assertTrue(
+    "WebDAVProvider.encodeBasicAuth pure-JS fallback encodes Basic header",
+    authHeader == "Basic dXNlcjpwQHNz",
+    `got "${authHeader}"`,
+  )
+
   Console.log(
     `\nMobile adapter tests: ${Int.toString(passed.contents)} passed, ${Int.toString(failed.contents)} failed`,
   )

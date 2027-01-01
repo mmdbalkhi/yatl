@@ -738,7 +738,7 @@ let decodeEncryptedOperationBatch = async (
   switch SyncCrypto.decodeEnvelope(raw) {
   | Error(err) => Error(cryptoErrorToProviderError(err))
   | Ok(envelope) =>
-    switch await SyncCrypto.decrypt(~dek, ~envelope) {
+    switch await SyncCrypto.decrypt(~dek, ~envelope, ~expectedAad="takt-op-batch-v1") {
     | Error(err) => Error(cryptoErrorToProviderError(err))
     | Ok(plaintext) => decodeOperationBatch(plaintext)
     }
@@ -796,7 +796,7 @@ let decodeEncryptedSnapshot = async (
   switch SyncCrypto.decodeEnvelope(raw) {
   | Error(err) => Error(cryptoErrorToProviderError(err))
   | Ok(envelope) =>
-    switch await SyncCrypto.decrypt(~dek, ~envelope) {
+    switch await SyncCrypto.decrypt(~dek, ~envelope, ~expectedAad="takt-snapshot-v1") {
     | Error(err) => Error(cryptoErrorToProviderError(err))
     | Ok(plaintext) =>
       let parsed = try {
@@ -839,7 +839,7 @@ let decodeEncryptedManifest = async (
   switch SyncCrypto.decodeEnvelope(raw) {
   | Error(err) => Error(cryptoErrorToProviderError(err))
   | Ok(envelope) =>
-    switch await SyncCrypto.decrypt(~dek, ~envelope) {
+    switch await SyncCrypto.decrypt(~dek, ~envelope, ~expectedAad="takt-manifest-v1") {
     | Error(err) => Error(cryptoErrorToProviderError(err))
     | Ok(plaintext) => decodeManifest(plaintext)
     }

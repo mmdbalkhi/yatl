@@ -244,7 +244,7 @@ async function decryptEncryptedBackup(rawBundle, passphrase) {
       _0: SyncCrypto.cryptoErrorToString(e$1._0)
     };
   }
-  let e$2 = await SyncCrypto.decrypt(e$1._0, bundle.envelope, undefined);
+  let e$2 = await SyncCrypto.decrypt(e$1._0, bundle.envelope, backupAad, undefined);
   if (e$2.TAG !== "Ok") {
     return {
       TAG: "Error",

@@ -2586,8 +2586,56 @@ let make = () => {
               <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
             </svg>
           </a>
-        <button type_="button" className="brand-mark" onClick={_ => setActiveView(_ => CalendarTab)}>
-          {React.string("yatl")}
+        <button
+          type_="button"
+          className="brand-mark"
+          ariaLabel="yatl — Calendar"
+          title="yatl"
+          onClick={_ => setActiveView(_ => CalendarTab)}
+        >
+          <svg
+            className="brand-logo"
+            viewBox="0 0 512 512"
+            width="34"
+            height="34"
+            ariaHidden={true}
+          >
+            <rect width="512" height="512" rx="124" className="brand-logo-bg" />
+            <g transform="translate(-127.8 2.6) scale(0.82)">
+              <path
+                d="M370,375L325,412M445,393L425,435M520,390L540,435M575,355L625,388"
+                fill="none"
+                className="brand-logo-accent"
+                strokeWidth="22"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M595,199C565,177 530,173 495,174C400,177 330,220 330,295C330,355 375,393 445,393C515,392 565,365 595,325C565,338 530,344 495,344C430,344 387,322 387,286C387,250 430,230 481,230C530,231 570,243 600,265"
+                fill="none"
+                className="brand-logo-ink"
+                strokeWidth="20"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M469,314Q490,325 510,312"
+                fill="none"
+                className="brand-logo-ink"
+                strokeWidth="10"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M447,280a13,17 0 1,0 26,0a13,17 0 1,0 -26,0Z"
+                className="brand-logo-fill"
+              />
+              <path
+                d="M505,277a13,17 0 1,0 26,0a13,17 0 1,0 -26,0Z"
+                className="brand-logo-fill"
+              />
+            </g>
+          </svg>
         </button>
 
         <nav className="topnav" ariaLabel="Primary navigation">

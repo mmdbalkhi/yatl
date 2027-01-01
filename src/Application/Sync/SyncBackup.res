@@ -154,7 +154,7 @@ let decryptEncryptedBackup = async (
       ) {
       | Error(e) => Error(SyncCrypto.cryptoErrorToString(e))
       | Ok(dek) =>
-        switch await SyncCrypto.decrypt(~dek, ~envelope=bundle.envelope) {
+        switch await SyncCrypto.decrypt(~dek, ~envelope=bundle.envelope, ~expectedAad=backupAad) {
         | Error(e) => Error(SyncCrypto.cryptoErrorToString(e))
         | Ok(plaintext) =>
           switch ExportImport.parseImportJson(plaintext) {

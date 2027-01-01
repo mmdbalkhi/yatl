@@ -7,8 +7,10 @@ import * as SyncCodecs from "../../../src/Infrastructure/Sync/SyncCodecs.res.mjs
 import * as Stdlib_JSON from "@rescript/runtime/lib/es6/Stdlib_JSON.js";
 import * as SyncJournal from "../../../src/Domain/Sync/SyncJournal.res.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
+import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
 import * as StorageBridge from "./StorageBridge.res.mjs";
 import * as SyncCausality from "../../../src/Domain/Sync/SyncCausality.res.mjs";
+import * as Primitive_float from "@rescript/runtime/lib/es6/Primitive_float.js";
 
 let localDeviceIdSettingKey = "sync.localDeviceId";
 
@@ -165,9 +167,44 @@ async function getDeviceById(storage, deviceId) {
   }
 }
 
+function decodePairs(items, decoder) {
+  let out = [];
+  let err = {
+    contents: undefined
+  };
+  items.forEach(param => {
+    if (!Stdlib_Option.isNone(err.contents)) {
+      return;
+    }
+    let v = decoder(param[1]);
+    if (v.TAG !== "Ok") {
+      err.contents = {
+        TAG: "DecodeFailed",
+        _0: v._0
+      };
+      return;
+    }
+    out.push(v._0);
+  });
+  let e = err.contents;
+  if (e !== undefined) {
+    return {
+      TAG: "Error",
+      _0: e
+    };
+  } else {
+    return {
+      TAG: "Ok",
+      _0: out
+    };
+  }
+}
+
 async function listDevices(storage) {
   let e = await StorageBridge.InMemory.getAll(storage.db, Migrations.Stores.devices);
-  if (e.TAG !== "Ok") {
+  if (e.TAG === "Ok") {
+    return decodePairs(e._0, SyncCodecs.decodeDevice);
+  } else {
     return {
       TAG: "Error",
       _0: {
@@ -176,18 +213,6 @@ async function listDevices(storage) {
       }
     };
   }
-  let out = [];
-  e._0.forEach(pair => {
-    let dev = SyncCodecs.decodeDevice(pair[1]);
-    if (dev.TAG !== "Ok") {
-      return;
-    }
-    out.push(dev._0);
-  });
-  return {
-    TAG: "Ok",
-    _0: out
-  };
 }
 
 async function ensureLocalDevice(storage, displayNameOpt, generateUuid, now) {
@@ -582,7 +607,12 @@ async function storeRemoteOperationIfAbsent(storage, op) {
 
 async function loadAllOperations(storage) {
   let e = await StorageBridge.InMemory.getAll(storage.db, Migrations.Stores.operations);
-  if (e.TAG !== "Ok") {
+  if (e.TAG === "Ok") {
+    return Stdlib_Result.map(decodePairs(e._0, SyncCodecs.decodeJournalOperation), ops => {
+      ops.sort((a, b) => SyncTypes.OperationId.compare(a.id, b.id));
+      return ops;
+    });
+  } else {
     return {
       TAG: "Error",
       _0: {
@@ -591,18 +621,6 @@ async function loadAllOperations(storage) {
       }
     };
   }
-  let out = [];
-  e._0.forEach(pair => {
-    let op = SyncCodecs.decodeJournalOperation(pair[1]);
-    if (op.TAG !== "Ok") {
-      return;
-    }
-    out.push(op._0);
-  });
-  return {
-    TAG: "Ok",
-    _0: out
-  };
 }
 
 async function saveSnapshot(storage, snap) {
@@ -625,7 +643,12 @@ async function saveSnapshot(storage, snap) {
 
 async function loadAllSnapshots(storage) {
   let e = await StorageBridge.InMemory.getAll(storage.db, Migrations.Stores.snapshots);
-  if (e.TAG !== "Ok") {
+  if (e.TAG === "Ok") {
+    return Stdlib_Result.map(decodePairs(e._0, SyncCodecs.decodeSnapshot), snaps => {
+      snaps.sort((a, b) => Primitive_float.compare(b.createdAt, a.createdAt));
+      return snaps;
+    });
+  } else {
     return {
       TAG: "Error",
       _0: {
@@ -634,18 +657,6 @@ async function loadAllSnapshots(storage) {
       }
     };
   }
-  let out = [];
-  e._0.forEach(pair => {
-    let snap = SyncCodecs.decodeSnapshot(pair[1]);
-    if (snap.TAG !== "Ok") {
-      return;
-    }
-    out.push(snap._0);
-  });
-  return {
-    TAG: "Ok",
-    _0: out
-  };
 }
 
 async function loadLatestSnapshot(storage) {
@@ -736,7 +747,9 @@ async function saveConflict(storage, conflict) {
 
 async function loadConflicts(storage) {
   let e = await StorageBridge.InMemory.getAll(storage.db, Migrations.Stores.conflicts);
-  if (e.TAG !== "Ok") {
+  if (e.TAG === "Ok") {
+    return decodePairs(e._0, SyncCodecs.decodeConflict);
+  } else {
     return {
       TAG: "Error",
       _0: {
@@ -745,18 +758,6 @@ async function loadConflicts(storage) {
       }
     };
   }
-  let out = [];
-  e._0.forEach(pair => {
-    let c = SyncCodecs.decodeConflict(pair[1]);
-    if (c.TAG !== "Ok") {
-      return;
-    }
-    out.push(c._0);
-  });
-  return {
-    TAG: "Ok",
-    _0: out
-  };
 }
 
 async function loadOpenConflicts(storage) {
@@ -811,6 +812,7 @@ export {
   loadSetting,
   saveDevice,
   getDeviceById,
+  decodePairs,
   listDevices,
   ensureLocalDevice,
   renameDevice,

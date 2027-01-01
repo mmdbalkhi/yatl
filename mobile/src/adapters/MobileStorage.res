@@ -110,21 +110,30 @@ let getDeviceById = async (
   }
 }
 
+let decodePairs = (
+  items: array<(string, JSON.t)>,
+  decoder: JSON.t => result<'a, string>,
+): result<array<'a>, Storage.storageError> => {
+  let out = []
+  let err = ref(None)
+  items->Array.forEach(((_key, value)) =>
+    if Option.isNone(err.contents) {
+      switch decoder(value) {
+      | Ok(v) => Array.push(out, v)
+      | Error(msg) => err := Some(Storage.DecodeFailed(msg))
+      }
+    }
+  )
+  switch err.contents {
+  | Some(e) => Error(e)
+  | None => Ok(out)
+  }
+}
+
 let listDevices = async (storage: t): result<array<device>, Storage.storageError> => {
   switch await StorageBridge.InMemory.getAll(storage.db, Stores.devices) {
   | Error(e) => Error(Storage.ReadFailed(e))
-  | Ok(items) =>
-    let out = []
-    items->Array.forEach(pair =>
-      switch pair {
-      | (_key, value) =>
-        switch SyncCodecs.decodeDevice(value) {
-        | Ok(dev) => Array.push(out, dev)
-        | Error(_) => ()
-        }
-      },
-    )
-    Ok(out)
+  | Ok(items) => decodePairs(items, SyncCodecs.decodeDevice)
   }
 }
 
@@ -380,17 +389,10 @@ let loadAllOperations = async (storage: t): result<array<journalOperation>, Stor
   switch await StorageBridge.InMemory.getAll(storage.db, Stores.operations) {
   | Error(e) => Error(Storage.ReadFailed(e))
   | Ok(items) =>
-    let out = []
-    items->Array.forEach(pair =>
-      switch pair {
-      | (_key, value) =>
-        switch SyncCodecs.decodeJournalOperation(value) {
-        | Ok(op) => Array.push(out, op)
-        | Error(_) => ()
-        }
-      },
-    )
-    Ok(out)
+    decodePairs(items, SyncCodecs.decodeJournalOperation)->Result.map(ops => {
+      ops->Array.sort((a, b) => OperationId.compare(a.id, b.id))
+      ops
+    })
   }
 }
 
@@ -411,17 +413,10 @@ let loadAllSnapshots = async (storage: t): result<array<snapshot>, Storage.stora
   switch await StorageBridge.InMemory.getAll(storage.db, Stores.snapshots) {
   | Error(e) => Error(Storage.ReadFailed(e))
   | Ok(items) =>
-    let out = []
-    items->Array.forEach(pair =>
-      switch pair {
-      | (_key, value) =>
-        switch SyncCodecs.decodeSnapshot(value) {
-        | Ok(snap) => Array.push(out, snap)
-        | Error(_) => ()
-        }
-      },
-    )
-    Ok(out)
+    decodePairs(items, SyncCodecs.decodeSnapshot)->Result.map(snaps => {
+      snaps->Array.sort((a, b) => Float.compare(b.createdAt, a.createdAt))
+      snaps
+    })
   }
 }
 
@@ -476,18 +471,7 @@ let saveConflict = async (storage: t, conflict: conflictRecord): result<unit, St
 let loadConflicts = async (storage: t): result<array<conflictRecord>, Storage.storageError> => {
   switch await StorageBridge.InMemory.getAll(storage.db, Stores.conflicts) {
   | Error(e) => Error(Storage.ReadFailed(e))
-  | Ok(items) =>
-    let out = []
-    items->Array.forEach(pair =>
-      switch pair {
-      | (_key, value) =>
-        switch SyncCodecs.decodeConflict(value) {
-        | Ok(c) => Array.push(out, c)
-        | Error(_) => ()
-        }
-      },
-    )
-    Ok(out)
+  | Ok(items) => decodePairs(items, SyncCodecs.decodeConflict)
   }
 }
 

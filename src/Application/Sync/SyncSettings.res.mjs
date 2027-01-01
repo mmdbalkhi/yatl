@@ -101,7 +101,11 @@ function providerKindLabel(kind) {
 }
 
 function providerKindAvailable(kind) {
-  return typeof kind !== "object";
+  if (typeof kind !== "object") {
+    return kind === "WebDAVKind";
+  } else {
+    return false;
+  }
 }
 
 function fallbackToString(fallback) {
@@ -1836,6 +1840,8 @@ async function resolveSyncEncryption(storage, provider, encryption, passphrase) 
   }
 }
 
+let syncNowLocks = SyncEngine.ProviderLock.create();
+
 async function syncNow(storage, deviceId, now, providerIdOpt, encryptionOpt, passphraseOpt, transportOpt, maxBatchOpsOpt) {
   let providerId = providerIdOpt !== undefined ? Primitive_option.valFromOption(providerIdOpt) : undefined;
   let encryption = encryptionOpt !== undefined ? Primitive_option.valFromOption(encryptionOpt) : undefined;
@@ -1882,74 +1888,83 @@ async function syncNow(storage, deviceId, now, providerIdOpt, encryptionOpt, pas
       _0: `Provider "` + target.name + `" is disabled.`
     };
   }
-  let e = await resolveSyncEncryption(storage, target, encryption, passphrase);
-  if (e.TAG !== "Ok") {
+  let lockToken = SyncEngine.ProviderLock.tryAcquire(syncNowLocks, target.id);
+  if (lockToken === undefined) {
     return {
+      TAG: "Error",
+      _0: `Sync already in progress for provider "` + target.id + `".`
+    };
+  }
+  let e = await resolveSyncEncryption(storage, target, encryption, passphrase);
+  let result;
+  if (e.TAG === "Ok") {
+    let effectiveEncryption = e._0;
+    let created = transport !== undefined ? WebDAVProvider.create(toWebDAVConfig(target), transport, Primitive_option.some(effectiveEncryption)) : WebDAVProvider.create(toWebDAVConfig(target), undefined, Primitive_option.some(effectiveEncryption));
+    if (created.TAG === "Ok") {
+      let e$1 = await SyncEngine.hydrate(storage, deviceId);
+      if (e$1.TAG === "Ok") {
+        let coord = SyncCoordinator.create(e$1._0);
+        SyncCoordinator.registerProvider(coord, WebDAVProvider.asAdapter(created._0));
+        let failure = await SyncCoordinator.syncProvider(coord, target.id, now, maxBatchOps, undefined, Primitive_option.some(effectiveEncryption));
+        if (failure.TAG === "Ok") {
+          let outcome = failure._0;
+          let e$2 = await materializeWorkspace(storage);
+          if (e$2.TAG === "Ok") {
+            let match$2 = await unresolvedConflictCount(storage);
+            let match$3 = await pendingOperationCount(storage, Primitive_option.some(target.id));
+            result = match$2.TAG === "Ok" ? (
+                match$3.TAG === "Ok" ? ({
+                    TAG: "Ok",
+                    _0: {
+                      providerId: target.id,
+                      pulledBatches: outcome.pulledBatches,
+                      pushedBatches: outcome.pushedBatches,
+                      pushedOperations: outcome.pushedOperations,
+                      openConflicts: match$2._0,
+                      pendingOperations: match$3._0,
+                      lastSuccessfulSync: outcome.state.lastSuccessfulSync
+                    }
+                  }) : ({
+                    TAG: "Error",
+                    _0: Storage.storageErrorToString(match$3._0)
+                  })
+              ) : ({
+                TAG: "Error",
+                _0: Storage.storageErrorToString(match$2._0)
+              });
+          } else {
+            result = {
+              TAG: "Error",
+              _0: Storage.storageErrorToString(e$2._0)
+            };
+          }
+        } else {
+          let msg = failure._0.error;
+          result = {
+            TAG: "Error",
+            _0: msg._0
+          };
+        }
+      } else {
+        result = {
+          TAG: "Error",
+          _0: Storage.storageErrorToString(e$1._0)
+        };
+      }
+    } else {
+      result = {
+        TAG: "Error",
+        _0: created._0
+      };
+    }
+  } else {
+    result = {
       TAG: "Error",
       _0: e._0
     };
   }
-  let effectiveEncryption = e._0;
-  let created = transport !== undefined ? WebDAVProvider.create(toWebDAVConfig(target), transport, Primitive_option.some(effectiveEncryption)) : WebDAVProvider.create(toWebDAVConfig(target), undefined, Primitive_option.some(effectiveEncryption));
-  if (created.TAG !== "Ok") {
-    return {
-      TAG: "Error",
-      _0: created._0
-    };
-  }
-  let e$1 = await SyncEngine.hydrate(storage, deviceId);
-  if (e$1.TAG !== "Ok") {
-    return {
-      TAG: "Error",
-      _0: Storage.storageErrorToString(e$1._0)
-    };
-  }
-  let coord = SyncCoordinator.create(e$1._0);
-  SyncCoordinator.registerProvider(coord, WebDAVProvider.asAdapter(created._0));
-  let failure = await SyncCoordinator.syncProvider(coord, target.id, now, maxBatchOps, undefined, Primitive_option.some(effectiveEncryption));
-  if (failure.TAG === "Ok") {
-    let outcome = failure._0;
-    let e$2 = await materializeWorkspace(storage);
-    if (e$2.TAG !== "Ok") {
-      return {
-        TAG: "Error",
-        _0: Storage.storageErrorToString(e$2._0)
-      };
-    }
-    let match$2 = await unresolvedConflictCount(storage);
-    let match$3 = await pendingOperationCount(storage, Primitive_option.some(target.id));
-    if (match$2.TAG === "Ok") {
-      if (match$3.TAG === "Ok") {
-        return {
-          TAG: "Ok",
-          _0: {
-            providerId: target.id,
-            pulledBatches: outcome.pulledBatches,
-            pushedBatches: outcome.pushedBatches,
-            pushedOperations: outcome.pushedOperations,
-            openConflicts: match$2._0,
-            pendingOperations: match$3._0,
-            lastSuccessfulSync: outcome.state.lastSuccessfulSync
-          }
-        };
-      } else {
-        return {
-          TAG: "Error",
-          _0: Storage.storageErrorToString(match$3._0)
-        };
-      }
-    } else {
-      return {
-        TAG: "Error",
-        _0: Storage.storageErrorToString(match$2._0)
-      };
-    }
-  }
-  let msg = failure._0.error;
-  return {
-    TAG: "Error",
-    _0: msg._0
-  };
+  SyncEngine.ProviderLock.release(lockToken);
+  return result;
 }
 
 export {
@@ -2007,6 +2022,7 @@ export {
   toWebDAVConfig,
   testProviderConnection,
   resolveSyncEncryption,
+  syncNowLocks,
   syncNow,
 }
-/* Storage Not a pure module */
+/* syncNowLocks Not a pure module */

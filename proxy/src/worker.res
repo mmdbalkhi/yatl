@@ -43,9 +43,41 @@ type responseInit = {
 type urlObj
 @new external makeUrl: string => urlObj = "URL"
 @get external getProtocol: urlObj => string = "protocol"
+@get external getOrigin: urlObj => string = "origin"
+@get external getPathname: urlObj => string = "pathname"
 @get external getHref: urlObj => string = "href"
 @get external getSearchParams: urlObj => searchParams = "searchParams"
 @send external getParam: (searchParams, string) => Nullable.t<string> = "get"
+
+let parseUrl = (raw: string): option<urlObj> =>
+  try {
+    Some(makeUrl(raw))
+  } catch {
+  | _ => None
+  }
+
+let isTargetAllowed = (target: urlObj, allowedPrefixes: array<string>): bool =>
+  allowedPrefixes->Array.some(p =>
+    switch parseUrl(p) {
+    | None => false
+    | Some(prefixUrl) =>
+      if getProtocol(prefixUrl) !== "https:" || getOrigin(target) !== getOrigin(prefixUrl) {
+        false
+      } else {
+        let targetPath = getPathname(target)
+        let prefixPath = getPathname(prefixUrl)
+        if prefixPath === "/" {
+          true
+        } else {
+          let cleanPrefix = String.endsWith(prefixPath, "/")
+            ? String.slice(prefixPath, ~start=0, ~end=String.length(prefixPath) - 1)
+            : prefixPath
+          targetPath === cleanPrefix ||
+            String.startsWith(targetPath, cleanPrefix ++ "/")
+        }
+      }
+    }
+  )
 
 let buildCorsHeaders = (origin: string): headers => {
   let h = makeHeaders()
@@ -75,7 +107,7 @@ let handler = async (req: request, env: env): response => {
     let params = getSearchParams(parsedReq)
     switch getParam(params, "target")->Nullable.toOption {
     | None =>
-      makeResponse(Nullable.value("Missing target parameter"), {status: 400, headers: corsHeaders})
+      makeResponse(Nullable.make("Missing target parameter"), {status: 400, headers: corsHeaders})
     | Some(targetStr) =>
       let allowedPrefixes =
         env.allowedTargets
@@ -84,45 +116,56 @@ let handler = async (req: request, env: env): response => {
         ->Array.map(String.trim)
         ->Array.filter(s => String.length(s) > 0)
 
-      let targetUrl = makeUrl(targetStr)
-      if getProtocol(targetUrl) !== "https:" {
-        makeResponse(
-          Nullable.value("Only HTTPS targets are allowed"),
-          {status: 400, headers: corsHeaders},
-        )
-      } else if !(allowedPrefixes->Array.some(p => String.startsWith(getHref(targetUrl), ~prefix=p))) {
-        makeResponse(
-          Nullable.value("Target is not allowed"),
-          {status: 403, headers: corsHeaders},
-        )
-      } else {
-        let forwardHeaders = makeHeadersFrom(getHeaders(req))
-        deleteHeader(forwardHeaders, "host")
-        deleteHeader(forwardHeaders, "origin")
-        deleteHeader(forwardHeaders, "referer")
-
-        let init: fetchInit = if method === "GET" || method === "HEAD" {
-          {method, headers: forwardHeaders, redirect: "manual"}
+      switch parseUrl(targetStr) {
+      | None =>
+        makeResponse(Nullable.make("Invalid target URL"), {status: 400, headers: corsHeaders})
+      | Some(targetUrl) =>
+        if getProtocol(targetUrl) !== "https:" {
+          makeResponse(
+            Nullable.make("Only HTTPS targets are allowed"),
+            {status: 400, headers: corsHeaders},
+          )
+        } else if !isTargetAllowed(targetUrl, allowedPrefixes) {
+          makeResponse(
+            Nullable.make("Target is not allowed"),
+            {status: 403, headers: corsHeaders},
+          )
         } else {
-          let body = await getBodyText(req)
-          {method, headers: forwardHeaders, redirect: "manual", body: Nullable.value(body)}
+          let forwardHeaders = makeHeadersFrom(getHeaders(req))
+          deleteHeader(forwardHeaders, "host")
+          deleteHeader(forwardHeaders, "origin")
+          deleteHeader(forwardHeaders, "referer")
+
+          let init: fetchInit = if method === "GET" || method === "HEAD" {
+            {method, headers: forwardHeaders, redirect: "manual"}
+          } else {
+            let body = await getBodyText(req)
+            {method, headers: forwardHeaders, redirect: "manual", body: Nullable.make(body)}
+          }
+
+          let upstreamRes = await fetchUrl(getHref(targetUrl), init)
+          let status = getStatus(upstreamRes)
+          let mergedHeaders = copyHeadersWithCors(getResHeaders(upstreamRes), corsHeaders)
+          let nullBodyStatus = status === 204 || status === 205 || status === 304
+          let body = if nullBodyStatus {
+            Nullable.null
+          } else {
+            Nullable.make(await getResText(upstreamRes))
+          }
+
+          makeResponse(
+            body,
+            {
+              status,
+              statusText: getStatusText(upstreamRes),
+              headers: mergedHeaders,
+            },
+          )
         }
-
-        let upstreamRes = await fetchUrl(getHref(targetUrl), init)
-        let resBody = await getResText(upstreamRes)
-        let mergedHeaders = copyHeadersWithCors(getResHeaders(upstreamRes), corsHeaders)
-
-        makeResponse(
-          Nullable.value(resBody),
-          {
-            status: getStatus(upstreamRes),
-            statusText: getStatusText(upstreamRes),
-            headers: mergedHeaders,
-          },
-        )
       }
     }
   }
 }
 
 let fetch = handler
+let default = {"fetch": handler}

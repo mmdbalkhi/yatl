@@ -453,6 +453,7 @@ let envelopeAad = (
 let validateEnvelopeAad = (
   ~envelope: encryptedEnvelope,
   ~rawAad: string,
+  ~expectedAad: option<string>=None,
 ): result<unit, cryptoError> => {
   let parsed = try {
     Ok(JSON.parseOrThrow(rawAad))
@@ -480,13 +481,18 @@ let validateEnvelopeAad = (
           Some(schemaVersion),
           Some(cipher),
         ) =>
+        let callerAadMatches = switch expectedAad {
+        | None => true
+        | Some(expected) => JSON.Decode.string(items->Array.getUnsafe(6)) == Some(expected)
+        }
         if (
           domain == "takt-envelope-v1" &&
           Float.toInt(envVersion) == envelope.envelopeVersion &&
           keyId == envelope.keyId &&
           Float.toInt(protocolVersion) == envelope.protocolVersion &&
           Float.toInt(schemaVersion) == envelope.schemaVersion &&
-          cipher == cipherSuiteToString(envelope.cipher)
+          cipher == cipherSuiteToString(envelope.cipher) &&
+          callerAadMatches
         ) {
           Ok()
         } else {
@@ -721,6 +727,7 @@ let encrypt = async (
 let decrypt = async (
   ~dek: dek,
   ~envelope: encryptedEnvelope,
+  ~expectedAad: option<string>=?,
   ~runtime: cryptoRuntime=webCryptoRuntime,
 ): result<string, cryptoError> => {
   if !runtime.isAvailable() {
@@ -740,7 +747,7 @@ let decrypt = async (
         switch runtime.base64ToUtf8(encoded) {
         | Error(_) => Error(DecryptionFailed("Invalid envelope AAD encoding."))
         | Ok(rawAad) =>
-          switch validateEnvelopeAad(~envelope, ~rawAad) {
+          switch validateEnvelopeAad(~envelope, ~rawAad, ~expectedAad) {
           | Error(e) => Error(e)
           | Ok() =>
             switch await runtime.aesGcmDecrypt(

@@ -1,5 +1,5 @@
 {
-  "name": "takt-webdav-cors-proxy",
+  "name": "yatl-cors-proxy",
   "sources": [
     {
       "dir": "src",

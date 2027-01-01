@@ -1,0 +1,68 @@
+diff --git a/node_modules/react-native-sqlite-storage/platforms/android-native/build.gradle b/node_modules/react-native-sqlite-storage/platforms/android-native/build.gradle
+index 94a8675..c3f17d6 100644
+--- a/node_modules/react-native-sqlite-storage/platforms/android-native/build.gradle
++++ b/node_modules/react-native-sqlite-storage/platforms/android-native/build.gradle
+@@ -1,7 +1,7 @@
+ buildscript {
+     repositories {
+-        google()
+-        jcenter()
++            mavenCentral()
++
+     }
+ 
+     dependencies {
+diff --git a/node_modules/react-native-sqlite-storage/platforms/android/build.gradle b/node_modules/react-native-sqlite-storage/platforms/android/build.gradle
+index ff79b10..5339ba3 100644
+--- a/node_modules/react-native-sqlite-storage/platforms/android/build.gradle
++++ b/node_modules/react-native-sqlite-storage/platforms/android/build.gradle
+@@ -1,7 +1,8 @@
+ buildscript {
+     repositories {
+-        google()
+-        jcenter()
++            mavenCentral()
++
++
+     }
+ 
+     dependencies {
+@@ -16,18 +17,22 @@ def safeExtGet(prop, fallback) {
+ }
+ 
+ android {
+-    compileSdkVersion safeExtGet('compileSdkVersion', 23)
+-    buildToolsVersion safeExtGet('buildToolsVersion', '27.0.3')
++    // Aligned with your root project's settings
++    compileSdkVersion 37
++    buildToolsVersion "34.0.0"
+ 
+     defaultConfig {
+-        minSdkVersion safeExtGet('minSdkVersion', 16)
+-        targetSdkVersion safeExtGet('targetSdkVersion', 22)
++        minSdkVersion 24
++        targetSdkVersion 34
+         versionCode 1
+         versionName "1.0"
+     }
++    
+     lintOptions {
+         abortOnError false
+     }
++    
++    namespace "org.pgsqlite" // Required for AGP 8/9
+ }
+ 
+ repositories {
+diff --git a/node_modules/react-native-sqlite-storage/platforms/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties b/node_modules/react-native-sqlite-storage/platforms/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties
+new file mode 100644
+index 0000000..1211b1e
+--- /dev/null
++++ b/node_modules/react-native-sqlite-storage/platforms/android/build/intermediates/aar_metadata/debug/writeDebugAarMetadata/aar-metadata.properties
+@@ -0,0 +1,6 @@
++aarFormatVersion=1.0
++aarMetadataVersion=1.0
++minCompileSdk=1
++minCompileSdkExtension=0
++minAndroidGradlePluginVersion=1.0.0
++coreLibraryDesugaringEnabled=false

@@ -983,7 +983,7 @@ async function decodeEncryptedOperationBatch(dek, raw) {
       _0: cryptoErrorToProviderError(err._0)
     };
   }
-  let err$1 = await SyncCrypto.decrypt(dek, err._0, undefined);
+  let err$1 = await SyncCrypto.decrypt(dek, err._0, "takt-op-batch-v1", undefined);
   if (err$1.TAG === "Ok") {
     return decodeOperationBatch(err$1._0);
   } else {
@@ -1052,7 +1052,7 @@ async function decodeEncryptedSnapshot(dek, raw) {
       _0: cryptoErrorToProviderError(err._0)
     };
   }
-  let err$1 = await SyncCrypto.decrypt(dek, err._0, undefined);
+  let err$1 = await SyncCrypto.decrypt(dek, err._0, "takt-snapshot-v1", undefined);
   if (err$1.TAG !== "Ok") {
     return {
       TAG: "Error",
@@ -1126,7 +1126,7 @@ async function decodeEncryptedManifest(dek, raw) {
       _0: cryptoErrorToProviderError(err._0)
     };
   }
-  let err$1 = await SyncCrypto.decrypt(dek, err._0, undefined);
+  let err$1 = await SyncCrypto.decrypt(dek, err._0, "takt-manifest-v1", undefined);
   if (err$1.TAG === "Ok") {
     return decodeManifest(err$1._0);
   } else {

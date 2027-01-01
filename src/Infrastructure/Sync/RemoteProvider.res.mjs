@@ -6,6 +6,7 @@ import * as SyncCodecs from "./SyncCodecs.res.mjs";
 import * as SyncProvider from "../../Application/Sync/SyncProvider.res.mjs";
 import * as Stdlib_Option from "@rescript/runtime/lib/es6/Stdlib_Option.js";
 import * as Stdlib_Result from "@rescript/runtime/lib/es6/Stdlib_Result.js";
+import * as WebDAVProvider from "./WebDAVProvider.res.mjs";
 import * as Primitive_option from "@rescript/runtime/lib/es6/Primitive_option.js";
 
 let defaultRemoteLimits = {
@@ -83,7 +84,12 @@ function validateConfig(cfg) {
   } else if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
     return {
       TAG: "Error",
-      _0: "RemoteProvider baseUrl must start with https:// (or http:// for loopback/test overrides)."
+      _0: "RemoteProvider baseUrl must start with https:// (or http:// for loopback)."
+    };
+  } else if (lower.startsWith("http://") && !WebDAVProvider.isLoopbackHttpUrl(trimmedUrl)) {
+    return {
+      TAG: "Error",
+      _0: "RemoteProvider refuses insecure plain HTTP outside loopback. Use HTTPS."
     };
   } else if (cfg.deviceToken.trim().length === 0) {
     return {
@@ -340,7 +346,7 @@ async function healthCheck(provider) {
     };
   }
   let res = e._0;
-  if (res.status >= 200 && res.status < 300 || res.status === 404 || res.status === 401) {
+  if (res.status >= 200 && res.status < 300 || res.status === 404) {
     return {
       TAG: "Ok",
       _0: undefined
@@ -567,7 +573,29 @@ async function pushBatch(provider, batchRef, blob) {
         alreadyExisted: false
       }
     };
-  } else if (res.status === 412) {
+  }
+  if (res.status !== 412) {
+    return {
+      TAG: "Error",
+      _0: mapStatusError(res.status, res)
+    };
+  }
+  let e$1 = await send(provider, "GET", batchPath, undefined, undefined);
+  if (e$1.TAG !== "Ok") {
+    return {
+      TAG: "Error",
+      _0: e$1._0
+    };
+  }
+  let existingRes = e$1._0;
+  if (!(existingRes.status >= 200 && existingRes.status < 300)) {
+    return {
+      TAG: "Error",
+      _0: mapStatusError(existingRes.status, existingRes)
+    };
+  }
+  let actualChecksum = SyncCodecs.computeChecksum(existingRes.body);
+  if (actualChecksum === batchRef.wireChecksum) {
     return {
       TAG: "Ok",
       _0: {
@@ -575,10 +603,31 @@ async function pushBatch(provider, batchRef, blob) {
         alreadyExisted: true
       }
     };
-  } else {
+  } else if (batchRef.contentChecksum === batchRef.wireChecksum) {
     return {
       TAG: "Error",
-      _0: mapStatusError(res.status, res)
+      _0: {
+        TAG: "CorruptPayload",
+        _0: `Batch "` + batchRef.batchId + `" wire checksum mismatch (expected ` + batchRef.wireChecksum + `, got ` + actualChecksum + `).`
+      }
+    };
+  } else {
+    return {
+      TAG: "Ok",
+      _0: {
+        batchRef: {
+          batchId: batchRef.batchId,
+          deviceId: batchRef.deviceId,
+          fromSequence: batchRef.fromSequence,
+          toSequence: batchRef.toSequence,
+          byteLength: existingRes.body.length,
+          checksum: actualChecksum,
+          contentChecksum: batchRef.contentChecksum,
+          wireChecksum: actualChecksum,
+          uploadedAt: batchRef.uploadedAt
+        },
+        alreadyExisted: true
+      }
     };
   }
 }
@@ -645,10 +694,16 @@ async function pushSnapshot(provider, snapshotRef, blob) {
       }
     };
   }
-  let e = await send(provider, "PUT", push + "/snapshots/" + snapshotRef.snapshotId, [[
+  let e = await send(provider, "PUT", push + "/snapshots/" + snapshotRef.snapshotId, [
+    [
       "Content-Type",
       "application/octet-stream"
-    ]], Primitive_option.some(blob));
+    ],
+    [
+      "If-None-Match",
+      "*"
+    ]
+  ], Primitive_option.some(blob));
   if (e.TAG !== "Ok") {
     return {
       TAG: "Error",
